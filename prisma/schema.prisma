@@ -1,0 +1,198 @@
+// Prisma schema — Avvochiamo
+// Data model documentato in ARCHITECTURE.md (sezione 4)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CLIENT
+  LAWYER
+  ADMIN
+}
+
+enum ClientType {
+  INDIVIDUAL
+  MICRO_BUSINESS
+}
+
+enum AlboStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+  PENDING
+}
+
+enum LawyerProfileStatus {
+  DRAFT
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String?
+  role         UserRole
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  clientProfile ClientProfile?
+  lawyerProfile LawyerProfile?
+
+  clientBookings Booking[] @relation("ClientBookings")
+  clientReviews  Review[]  @relation("ClientReviews")
+
+  @@map("users")
+}
+
+model ClientProfile {
+  id     String     @id @default(cuid())
+  userId String     @unique
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   ClientType
+
+  matchingRequests MatchingRequest[]
+
+  @@map("client_profiles")
+}
+
+model LawyerProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Iscrizione albo
+  alboNumber        String
+  alboOrder         String // Consiglio dell'Ordine di appartenenza
+  alboStatus        AlboStatus @default(PENDING)
+  alboLastCheckedAt DateTime?
+
+  // Documento caricato dall'avvocato a supporto della verifica (tesserino /
+  // visura ordinistica) e pre-lettura automatica tramite AI. Resta un
+  // supporto alla revisione umana in /admin/verifiche: non attiva né
+  // rifiuta mai un profilo da sola.
+  verificationDocumentPath String?
+  aiExtractedFullName      String?
+  aiExtractedAlboNumber    String?
+  aiExtractedAlboOrder     String?
+  aiExtractionNotes        String?
+  aiExtractedAt            DateTime?
+
+  // Profilo dichiarato dal professionista
+  bio                      String?
+  specializations          String[] // tassonomia controllata, es. ["diritto_lavoro", "diritto_famiglia"]
+  languages                String[]
+  remoteAvailable          Boolean  @default(true)
+  city                     String?
+  priceFirstConsultationCents Int?
+
+  stripeConnectedAccountId String?
+
+  status LawyerProfileStatus @default(DRAFT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  availabilities       Availability[]
+  bookings             Booking[]
+  reviews              Review[]
+  alboVerificationLogs AlboVerificationLog[]
+
+  @@map("lawyer_profiles")
+}
+
+model MatchingRequest {
+  id       String        @id @default(cuid())
+  clientId String
+  client   ClientProfile @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  legalArea      String
+  urgency        String
+  remoteOrCity   String
+  budgetRangeMin Int?
+  budgetRangeMax Int?
+  language       String?
+
+  createdAt DateTime @default(now())
+
+  @@map("matching_requests")
+}
+
+model Availability {
+  id       String        @id @default(cuid())
+  lawyerId String
+  lawyer   LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  startAt  DateTime
+  endAt    DateTime
+  isBooked Boolean  @default(false)
+
+  booking Booking?
+
+  @@map("availabilities")
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  clientId       String
+  client         User          @relation("ClientBookings", fields: [clientId], references: [id])
+  lawyerId       String
+  lawyer         LawyerProfile @relation(fields: [lawyerId], references: [id])
+  availabilityId String        @unique
+  availability   Availability  @relation(fields: [availabilityId], references: [id])
+
+  status BookingStatus @default(PENDING_PAYMENT)
+
+  stripePaymentIntentId String?
+  videoRoomId           String?
+  scheduledAt           DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  review Review?
+
+  @@map("bookings")
+}
+
+model Review {
+  id        String  @id @default(cuid())
+  bookingId String  @unique
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    User    @relation("ClientReviews", fields: [clientId], references: [id])
+  lawyerId  String
+  lawyer    LawyerProfile @relation(fields: [lawyerId], references: [id])
+
+  rating  Int // 1-5 stelle
+  comment String?
+
+  createdAt DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model AlboVerificationLog {
+  id        String        @id @default(cuid())
+  lawyerId  String
+  lawyer    LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+  checkedAt DateTime      @default(now())
+  result    AlboStatus
+  source    String // es. "manual_admin" | "cnf_api"
+
+  @@map("albo_verification_logs")
+}

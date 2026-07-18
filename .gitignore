@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+# documenti caricati dagli avvocati per la verifica albo (dati sensibili,
+# in produzione vanno su uno storage privato tipo Supabase Storage/S3)
+/uploads
