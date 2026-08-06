@@ -17,6 +17,8 @@ function readProfileFields(formData: FormData) {
   const priceEuro = Number(formData.get("priceEuro") ?? 0);
   const specializations = formData.getAll("specializations").map(String);
   const languages = formData.getAll("languages").map(String);
+  const partOfLawFirm = formData.get("partOfLawFirm") === "si";
+  const lawFirmName = String(formData.get("lawFirmName") ?? "").trim();
 
   if (!alboNumber || !alboOrder || specializations.length === 0) {
     throw new Error(
@@ -33,6 +35,8 @@ function readProfileFields(formData: FormData) {
     priceFirstConsultationCents: priceEuro > 0 ? Math.round(priceEuro * 100) : null,
     specializations,
     languages,
+    partOfLawFirm,
+    lawFirmName: partOfLawFirm && lawFirmName ? lawFirmName : null,
   };
 }
 
@@ -132,12 +136,21 @@ export async function connectStripeAccount() {
 
   let accountId = lawyer.stripeConnectedAccountId;
   if (!accountId) {
-    const account = await stripe.accounts.create({
-      type: "express",
-      email: lawyer.user.email,
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
+    // Accounts v2: questo account Stripe non accetta più la creazione di
+    // account collegati v1 ("express") per nuove integrazioni Connect.
+    // L'avvocato non è il merchant of record (il pagamento passa dal
+    // conto della piattaforma con transfer_data.destination), quindi la
+    // configurazione corretta è "recipient", non "merchant".
+    const account = await stripe.v2.core.accounts.create({
+      contact_email: lawyer.user.email,
+      dashboard: "express",
+      identity: { entity_type: "individual", country: "IT" },
+      configuration: {
+        recipient: {
+          capabilities: {
+            stripe_balance: { stripe_transfers: { requested: true } },
+          },
+        },
       },
     });
     accountId = account.id;
@@ -147,11 +160,16 @@ export async function connectStripeAccount() {
     });
   }
 
-  const accountLink = await stripe.accountLinks.create({
+  const accountLink = await stripe.v2.core.accountLinks.create({
     account: accountId,
-    refresh_url: `${appUrl}/lawyer/dashboard?stripe=refresh`,
-    return_url: `${appUrl}/lawyer/dashboard?stripe=return`,
-    type: "account_onboarding",
+    use_case: {
+      type: "account_onboarding",
+      account_onboarding: {
+        configurations: ["recipient"],
+        refresh_url: `${appUrl}/lawyer/dashboard?stripe=refresh`,
+        return_url: `${appUrl}/lawyer/dashboard?stripe=return`,
+      },
+    },
   });
 
   redirect(accountLink.url);

@@ -81,6 +81,10 @@ model LawyerProfile {
   alboStatus        AlboStatus @default(PENDING)
   alboLastCheckedAt DateTime?
 
+  // Studio legale di appartenenza (facoltativo, dichiarato dall'avvocato)
+  partOfLawFirm Boolean @default(false)
+  lawFirmName   String?
+
   // Documento caricato dall'avvocato a supporto della verifica (tesserino /
   // visura ordinistica) e pre-lettura automatica tramite AI. Resta un
   // supporto alla revisione umana in /admin/verifiche: non attiva né

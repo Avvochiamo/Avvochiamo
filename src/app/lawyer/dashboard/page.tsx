@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth/dal";
 import { LEGAL_AREAS, LANGUAGES } from "@/lib/legal-areas";
 import { isStripeConfigured } from "@/lib/stripe/client";
 import { getStripeAccountStatus } from "@/lib/stripe/connect";
+import { LawFirmField } from "@/components/law-firm-field";
 import {
   createLawyerProfile,
   updateLawyerProfile,
@@ -65,6 +66,11 @@ export default async function LawyerDashboardPage() {
           />
         </label>
       </div>
+
+      <LawFirmField
+        defaultPartOfLawFirm={lawyer?.partOfLawFirm ?? false}
+        defaultLawFirmName={lawyer?.lawFirmName ?? ""}
+      />
 
       <label className="flex flex-col gap-1 text-sm">
         Documento di iscrizione (tesserino o visura, immagine o PDF)
