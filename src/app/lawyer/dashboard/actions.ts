@@ -152,6 +152,15 @@ export async function connectStripeAccount() {
           },
         },
       },
+      // Come per gli account "express" della v1: la piattaforma trattiene
+      // la commissione (già gestita con application_fee_amount lato
+      // Checkout), Stripe si assume il rischio di eventuali perdite.
+      defaults: {
+        responsibilities: {
+          fees_collector: "application",
+          losses_collector: "stripe",
+        },
+      },
     });
     accountId = account.id;
     await prisma.lawyerProfile.update({
