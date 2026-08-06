@@ -152,13 +152,14 @@ export async function connectStripeAccount() {
           },
         },
       },
-      // Come per gli account "express" della v1: la piattaforma trattiene
-      // la commissione (già gestita con application_fee_amount lato
-      // Checkout), Stripe si assume il rischio di eventuali perdite.
+      // Per una configurazione "recipient" pura, Stripe richiede che
+      // entrambe le responsabilità siano della piattaforma (non è
+      // disponibile l'assunzione del rischio da parte di Stripe stessa,
+      // a differenza degli account "merchant").
       defaults: {
         responsibilities: {
           fees_collector: "application",
-          losses_collector: "stripe",
+          losses_collector: "application",
         },
       },
     });
